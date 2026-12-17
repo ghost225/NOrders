@@ -20,6 +20,16 @@ namespace NOrders
             return true;
         }
 
+        // A new mission has loaded since the last call: the level clock went
+        // back. For state kept by unit id, which restarts with each mission.
+        public static bool NewLevel(ref float lastSeen)
+        {
+            float now = Time.timeSinceLevelLoad;
+            bool went = now < lastSeen - 1f;
+            lastSeen = now;
+            return went;
+        }
+
         // The same per key (a ship, a flight), for work several things do on
         // the same cadence without sharing one timer.
         public static bool Due<K>(Dictionary<K, float> next, K key, float period)
