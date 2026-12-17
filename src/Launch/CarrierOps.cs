@@ -28,12 +28,70 @@ namespace NOrders
         // the loadout, within the bay's mass and floor limits; before, each
         // load was a mount of its own. Ignored unless Selected is a cargo mount.
         public List<UnitDefinition> Cargo = new List<UnitDefinition>();
+        // The bay's own limits, from the airframe's hardpoint set: floor
+        // (x by z), height (y) and mass.
+        public Vector3 BayDimensions;
+        public float BayMassLimit;
+
+        public bool IsCargoBay => Selected != null && Selected.Cargo;
+
+        public float CargoMass
+        {
+            get { float mass = 0f; foreach (UnitDefinition unit in Cargo) if (unit != null) mass += unit.mass; return mass; }
+        }
+
+        // Would one more of this fit? The game's own test: allowed as cargo,
+        // inside the bay's height and mass, and a place on the floor found by
+        // the same packer its cargo bay uses, with what is already aboard.
+        public bool CargoFits(UnitDefinition unit)
+        {
+            if (!IsCargoBay || unit == null || Cargo.Count >= Loadout.MAX_CARGO_UNITS) return false;
+            var limits = new CargoLimits(BayDimensions, BayMassLimit);
+            if (!CargoManagerUI.AllowedAndFits(limits, CargoMass, unit)) return false;
+            var floor = new RectPacker(BayDimensions.x, BayDimensions.z);
+            foreach (UnitDefinition aboard in Cargo)
+                if (aboard != null && !floor.Insert(aboard.width, aboard.length).HasValue) return false;
+            return floor.Insert(unit.width, unit.length).HasValue;
+        }
+
+        public bool AddCargo(UnitDefinition unit)
+        {
+            if (!CargoFits(unit)) return false;
+            Cargo.Add(unit);
+            return true;
+        }
+
+        // Everything that could go aboard next, lightest first. Vehicles only
+        // where the field has a depot and the faction has them in stock, as
+        // the game's own cargo screen has it.
+        public List<UnitDefinition> CargoChoices(FactionHQ hq, Airbase field)
+        {
+            var result = new List<UnitDefinition>();
+            if (!IsCargoBay) return result;
+            bool depot = field != null && field.HasVehicleDepot();
+            foreach (UnitDefinition unit in Encyclopedia.Lookup.Values)
+            {
+                if (unit == null || !CargoFits(unit)) continue;
+                if (unit is VehicleDefinition vehicle)
+                {
+                    if (!depot) continue;
+                    int aboard = 0;
+                    foreach (UnitDefinition other in Cargo) if (other == unit) aboard++;
+                    if (hq != null && !hq.ignoreCargoSupply && !hq.CanWithdrawVehicles(vehicle, aboard + 1)) continue;
+                }
+                result.Add(unit);
+            }
+            result.Sort((a, b) => a.mass.CompareTo(b.mass));
+            return result;
+        }
         // Stations that, while loaded, leave this one unusable -- the
         // airframe's own precludingHardpointSets. The game's loadout screen
         // greys such a station out and empties it.
         public List<int> PrecludedBy = new List<int>();
 
-        public string SelectedName => Selected == null ? "empty" : Selected.mountName;
+        public string SelectedName => Selected == null ? "empty"
+            : Selected.Cargo ? Selected.mountName + (Cargo.Count == 0 ? " · EMPTY BAY" : " · " + Cargo.Count + " aboard")
+            : Selected.mountName;
     }
 
     // A per-station loadout for one airframe. Deliberately not a preset: the
@@ -74,6 +132,8 @@ namespace NOrders
                     Options = station.Options,
                     Selected = station.Selected,
                     Cargo = new List<UnitDefinition>(station.Cargo),
+                    BayDimensions = station.BayDimensions,
+                    BayMassLimit = station.BayMassLimit,
                     PrecludedBy = station.PrecludedBy
                 });
             return copy;
@@ -100,6 +160,7 @@ namespace NOrders
                 if (BlockedBy(station) == null) continue;
                 emptied.Add(station.Name);
                 station.Selected = null;
+                station.Cargo.Clear();
             }
             return emptied;
         }
@@ -111,12 +172,14 @@ namespace NOrders
             emptied = new List<string>();
             if (station == null) return false;
             if (mount != null && BlockedBy(station) != null) return false;
+            if (station.Selected != mount) station.Cargo.Clear();
             station.Selected = mount;
             if (mount == null) return true;
             foreach (LoadoutStation other in Stations)
             {
                 if (other == station || other.Selected == null || !other.PrecludedBy.Contains(station.Index)) continue;
                 other.Selected = null;
+                other.Cargo.Clear();
                 emptied.Add(other.Name);
             }
             return true;
@@ -237,7 +300,9 @@ namespace NOrders
                 var station = new LoadoutStation
                 {
                     Index = i,
-                    Name = string.IsNullOrEmpty(set.name) ? "Station " + (i + 1) : Naming.Pretty(set.name)
+                    Name = string.IsNullOrEmpty(set.name) ? "Station " + (i + 1) : Naming.Pretty(set.name),
+                    BayDimensions = set.dimensions,
+                    BayMassLimit = set.massLimit
                 };
                 if (set.weaponOptions != null)
                     foreach (WeaponMount mount in set.weaponOptions)
