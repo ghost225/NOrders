@@ -32,6 +32,28 @@ namespace NOrders
 
         // For call sites that are not themselves hot, where a closure costs
         // nothing worth counting.
+        // For a feature the player leans on (a platoon, the interface): a
+        // throw or two -- a unit destroyed mid-tick, a mission ending -- is
+        // logged and forgiven, and only one that keeps failing is retired.
+        // Callers still check Ok on the way in, so a retired one stops running.
+        private static readonly Dictionary<string, int> strikes = new Dictionary<string, int>();
+
+        internal static void Soft(string patch, Exception ex, int allowed = 5)
+        {
+            if (retired.Contains(patch)) return;
+            strikes.TryGetValue(patch, out int count);
+            strikes[patch] = ++count;
+            if (count >= allowed) { Failed(patch, ex); return; }
+            if (count == 1) Host.LogWarning(patch + " threw; it carries on, and is disabled if it keeps failing. " + ex);
+        }
+
+        internal static void Try(string patch, Action body, int allowed = 5)
+        {
+            if (retired.Contains(patch)) return;
+            try { body(); }
+            catch (Exception ex) { Soft(patch, ex, allowed); }
+        }
+
         internal static void Run(string patch, Action body)
         {
             if (retired.Contains(patch)) return;
