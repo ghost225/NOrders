@@ -26,7 +26,7 @@ namespace NOrders
     {
         private const string Name = "Missile strike altitude";
 
-        private static void Prefix(AutopilotPlane __instance, ref GlobalPosition destination)
+        private static void Prefix(AutopilotPlane __instance, [HarmonyArgument(0)] ref GlobalPosition destination)
         {
             if (!Guard.Ok(Name)) return;
             try

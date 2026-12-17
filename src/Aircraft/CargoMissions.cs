@@ -369,7 +369,7 @@ namespace NOrders
         private const float NotchHeight = 40f;
         private static readonly System.Collections.Generic.HashSet<Missile> noted = new System.Collections.Generic.HashSet<Missile>();
 
-        private static void Prefix(AutopilotHelo __instance, ref GlobalPosition destination, ref float altitudeHold)
+        private static void Prefix(AutopilotHelo __instance, [HarmonyArgument(0)] ref GlobalPosition destination, ref float altitudeHold)
         {
             if (!Guard.Ok(Name)) return;
             try
