@@ -49,9 +49,8 @@ namespace NOrders
 
         internal static void Tick()
         {
-            if (Time.timeSinceLevelLoad >= nextChoice)
+            if (Clock.Due(ref nextChoice, 0.2f))
             {
-                nextChoice = Time.timeSinceLevelLoad + 0.2f;
                 Choose();
             }
             // The beam goes out unless fired again within 0.2 s.

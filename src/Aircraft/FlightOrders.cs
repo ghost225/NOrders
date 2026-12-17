@@ -1901,7 +1901,7 @@ namespace NOrders
             if (!salvo) { notedDelivering.Remove(aircraft); return false; }
             if (notedDelivering.Add(aircraft))
             {
-                if (notedDelivering.Count > 200) notedDelivering.Clear();
+                Prune.Dead(notedDelivering, 200);
                 Tracing.Flight("[flight] " + flight.Name + " · " + "salvo still going out" +
                     " · holding the attack · designator " + (aircraft.GetLaserDesignator() != null ? "aboard" : "none aboard") +
                     (flight.Target != null && aircraft.NetworkHQ != null ? " · target " + (aircraft.NetworkHQ.IsTargetLased(flight.Target) ? "lased" : "NOT lased") : ""));

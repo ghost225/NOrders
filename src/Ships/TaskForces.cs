@@ -581,9 +581,12 @@ namespace NOrders
         internal static void Tick()
         {
             Guard.Run("Handovers", Ownership.ServiceHandovers);
-            if (forces.Count == 0 || Time.timeSinceLevelLoad < nextTick) return;
-            float dt = nextTick <= 0f ? 0.5f : Time.timeSinceLevelLoad - (nextTick - 0.5f);
-            nextTick = Time.timeSinceLevelLoad + 0.5f;
+            if (forces.Count == 0) return;
+            float last = nextTick - 0.5f;
+            if (!Clock.Due(ref nextTick, 0.5f)) return;
+            // The first tick, or the first of a new mission (the clock went back): a nominal step.
+            float dt = Time.timeSinceLevelLoad - last;
+            if (last <= -0.5f + 0.001f || dt <= 0f || dt > 5f) dt = 0.5f;
 
             foreach (TaskForce force in new List<TaskForce>(forces))
             {
@@ -616,8 +619,7 @@ namespace NOrders
         // following" can be read off the log.
         private static void Summary(TaskForce force)
         {
-            if (force.Escorts.Count < 8 || Time.timeSinceLevelLoad < nextSummary) return;
-            nextSummary = Time.timeSinceLevelLoad + 60f;
+            if (force.Escorts.Count < 8 || !Clock.Due(ref nextSummary, 60f)) return;
             int onStation = 0;
             var off = new List<string>();
             foreach (Escort escort in force.Escorts)
@@ -633,8 +635,7 @@ namespace NOrders
 
         private static void Trace(TaskForce force)
         {
-            if (Time.timeSinceLevelLoad < nextTrace) return;
-            nextTrace = Time.timeSinceLevelLoad + 10f;
+            if (!Clock.Due(ref nextTrace, 10f)) return;
             foreach (Escort escort in force.Escorts)
             {
                 if (escort.Ship == null) continue;

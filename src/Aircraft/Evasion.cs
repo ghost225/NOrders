@@ -63,7 +63,7 @@ namespace NOrders
                     Missile shot = alerts[0];
                     if (noted.Add(shot))
                     {
-                        if (noted.Count > 200) noted.Clear();
+                        Prune.Dead(noted, 200);
                         Tracing.Flight("[flight] " + flight.Name + " · evading a radar shot under the combat pilot from " +
                             aircraft.radarAlt.ToString("0") + " m · down to 10 m over the ground, " + StepDown.ToString("0") + " m at a time");
                     }
@@ -140,7 +140,7 @@ namespace NOrders
                 {
                     if (noted.Add(missile))
                     {
-                        if (noted.Count > 200) noted.Clear();
+                        Prune.Dead(noted, 200);
                         Tracing.Flight("[flight] " + flight.Name + " · heat-seeker at " + UnitConverter.DistanceReading(flight.ThreatRange) +
                             " · holding the attack, idle, our flares");
                     }
@@ -163,7 +163,7 @@ namespace NOrders
                 evadeDestination = (aircraft.transform.position + beam * 1000f).ToGlobalPosition();
                 if (noted.Add(missile))
                 {
-                    if (noted.Count > 200) noted.Clear();
+                    Prune.Dead(noted, 200);
                     Tracing.Flight("[flight] " + flight.Name + " · heat-seeker at " + UnitConverter.DistanceReading(flight.ThreatRange) +
                         " · the combat pilot beams it, idle, our flares");
                 }

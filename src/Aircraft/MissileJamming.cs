@@ -89,10 +89,9 @@ namespace NOrders
 
         internal static void Tick()
         {
-            bool choose = Time.timeSinceLevelLoad >= nextChoice;
+            bool choose = Clock.Due(ref nextChoice, 0.25f);
             if (choose)
             {
-                nextChoice = Time.timeSinceLevelLoad + 0.25f;
                 Choose();
             }
             SelfProtection(choose);

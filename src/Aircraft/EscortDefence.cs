@@ -43,8 +43,7 @@ namespace NOrders
 
         internal static void Tick()
         {
-            if (Time.timeSinceLevelLoad < nextTick) return;
-            nextTick = Time.timeSinceLevelLoad + 0.25f;
+            if (!Clock.Due(ref nextTick, 0.25f)) return;
 
             var guarded = new HashSet<Aircraft>();
             foreach (Flight lead in FlightOrders.All())

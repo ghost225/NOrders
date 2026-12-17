@@ -211,12 +211,11 @@ namespace NOrders
             if (!Restricted())
             {
                 // Nothing to deny; make sure nothing stays held from a stricter mode.
-                if (Time.timeSinceLevelLoad >= nextSweep) { nextSweep = Time.timeSinceLevelLoad + 1f; ReleaseAll(); }
+                if (Clock.Due(ref nextSweep, 1f)) ReleaseAll();
                 return;
             }
-            if (Time.timeSinceLevelLoad >= nextThreatScan) { nextThreatScan = Time.timeSinceLevelLoad + .5f; ScanThreats(); }
-            if (Time.timeSinceLevelLoad < nextSweep) return;
-            nextSweep = Time.timeSinceLevelLoad + .25f;
+            if (Clock.Due(ref nextThreatScan, .5f)) ScanThreats();
+            if (!Clock.Due(ref nextSweep, .25f)) return;
             Sweep();
         }
 

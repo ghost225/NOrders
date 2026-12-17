@@ -127,9 +127,8 @@ namespace NOrders
         {
             FactionHQ hq = aircraft.NetworkHQ;
             if (hq == null) return false;
-            if (Time.timeSinceLevelLoad >= nextLauncherScan)
+            if (Clock.Due(ref nextLauncherScan, 2f))
             {
-                nextLauncherScan = Time.timeSinceLevelLoad + 2f;
                 launchers.Clear();
                 foreach (Unit unit in UnitRegistry.allUnits)
                 {

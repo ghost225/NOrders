@@ -56,7 +56,7 @@ namespace NOrders
                 if (inputs == null) return;
                 if (!states.TryGetValue(aircraft, out State state))
                 {
-                    if (states.Count > 200) states.Clear();
+                    Prune.Dead(states, 200);
                     states[aircraft] = state = new State();
                 }
                 if (state.Limit < 0f) state.Limit = LimitFor(aircraft);
@@ -103,7 +103,7 @@ namespace NOrders
                 Flight flight = FlightOrders.Of(aircraft);
                 if (flight != null && zeroedSaid.Add(aircraft))
                     Host.LogWarning("[flight] " + flight.Name + " · throttle found at zero after the input filter (we asked " + (state.IntendedThrottle * 100f).ToString("0") + "%) · auto-hover " + (aircraft.IsAutoHoverEnabled() ? "ON" : "off") + " · restored");
-                if (zeroedSaid.Count > 200) zeroedSaid.Clear();
+                Prune.Dead(zeroedSaid, 200);
             }
             catch { }
         }

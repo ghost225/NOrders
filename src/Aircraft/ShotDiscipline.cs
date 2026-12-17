@@ -252,7 +252,7 @@ namespace NOrders
             float at = Time.timeSinceLevelLoad;
             if (closingCache.TryGetValue((hq, target), out var cached) && at - cached.at < 0.2f && at >= cached.at) return cached.count;
             int count = Count(hq, target);
-            if (closingCache.Count > 200) closingCache.Clear();
+            Prune.Dead(closingCache, 200);
             closingCache[(hq, target)] = (count, at);
             return count;
         }
@@ -264,7 +264,7 @@ namespace NOrders
         {
             int live = 0;
             float now = Time.timeSinceLevelLoad;
-            if (firstSeen.Count > 500) firstSeen.Clear();
+            Prune.Dead(firstSeen, 500);
             foreach (Missile missile in MissileIndex.At(target))
             {
                 if (missile == null || missile.disabled || missile.NetworkHQ != hq || missile.targetID != target.persistentID) continue;

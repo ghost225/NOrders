@@ -32,8 +32,8 @@ namespace NOrders
                 aircraft.StartEjectionSequence();
                 Ejected++;
             }
-            if (nextCheck.Count > 500) nextCheck.Clear();
-            if (tumbling.Count > 100) tumbling.Clear();
+            Prune.Dead(nextCheck, 500);
+            Prune.Dead(tumbling, 100);
         }
 
         private static bool Doomed(Aircraft aircraft, out string why)

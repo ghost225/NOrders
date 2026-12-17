@@ -296,7 +296,7 @@ namespace NOrders
             float now = Time.timeSinceLevelLoad;
             if (wetAt.TryGetValue(flight, out var seen) && now - seen.at < 1f) return seen.wet;
             bool wet = TaskForces.Navigable(aircraft.GlobalPosition(), 1f);
-            if (wetAt.Count > 200) wetAt.Clear();
+            Prune.Dead(wetAt, 200);
             wetAt[flight] = (now, wet);
             return wet;
         }
@@ -318,7 +318,7 @@ namespace NOrders
             float now = Time.timeSinceLevelLoad;
             if (tracedAt.TryGetValue(flight, out float at) && now - at < 4f) return;
             tracedAt[flight] = now;
-            if (tracedAt.Count > 200) tracedAt.Clear();
+            Prune.Dead(tracedAt, 200);
             ControlInputs inputs = aircraft.GetInputs();
             float sink = aircraft.rb != null ? -aircraft.rb.linearVelocity.y : 0f;
             bool overWater = TaskForces.Navigable(aircraft.GlobalPosition(), 1f);
@@ -390,7 +390,7 @@ namespace NOrders
                 altitudeHold = Mathf.Min(altitudeHold, NotchHeight);
                 if (noted.Add(missile))
                 {
-                    if (noted.Count > 200) noted.Clear();
+                    Prune.Dead(noted, 200);
                     Tracing.Flight("[cargo] " + flight.Name + " · radar shot at " + UnitConverter.DistanceReading(flight.ThreatRange) + ", notching");
                 }
             }

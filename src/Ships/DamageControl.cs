@@ -243,7 +243,8 @@ namespace NOrders
             return ship.damageables[compartmentId].Damageable as ShipPart;
         }
 
-        private static float nextWork;
+        // Per ship: one shared timer let only the first commanded ship work each second.
+        private static readonly Dictionary<Ship, float> nextWork = new Dictionary<Ship, float>();
         private static readonly List<Ship> commanded = new List<Ship>();
 
         // A ship keeps its crew's tempo once commanded, rather than reverting
@@ -274,8 +275,7 @@ namespace NOrders
         internal static void Work(Ship ship)
         {
             if (ship == null || !ship.IsServer || !ship.LocalSim) return;
-            if (Time.timeSinceLevelLoad < nextWork) return;
-            nextWork = Time.timeSinceLevelLoad + 1f;                 // the native cadence
+            if (!Clock.Due(nextWork, ship, 1f)) return;                // the native cadence
             if (ship.damageControlAvailable <= 0f) return;
 
             // Bring the whole ship up to the ordered tempo first. The native

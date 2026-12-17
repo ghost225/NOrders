@@ -70,7 +70,7 @@ namespace NOrders
                 if (!holding && !(sink > 15f && aircraft.radarAlt < sink * lookAhead + 150f)) return true;
                 if (!holding)
                 {
-                    if (pulling.Count > 200) pulling.Clear();
+                    Prune.Dead(pulling, 200);
                     pulling.Add(aircraft);
                     if (Time.timeSinceLevelLoad >= groundNoteAt)
                     {

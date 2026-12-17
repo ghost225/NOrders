@@ -109,8 +109,7 @@ namespace NOrders
         internal static void Tick()
         {
             if (Mode == null || Base == null || Switch == null || !MissionManager.IsRunning) return;
-            if (Time.timeSinceLevelLoad < nextSweep) return;
-            nextSweep = Time.timeSinceLevelLoad + 0.25f;
+            if (!Clock.Due(ref nextSweep, 0.25f)) return;
 
             // Keep the clock running on every deck one of ours is coming home to.
             foreach (Flight flight in FlightOrders.All())

@@ -36,8 +36,7 @@ namespace NOrders
 
         internal static void Tick()
         {
-            if (Time.timeSinceLevelLoad < nextSweep) return;
-            nextSweep = Time.timeSinceLevelLoad + 0.5f;
+            if (!Clock.Due(ref nextSweep, 0.5f)) return;
             if (!MissionManager.IsRunning) return;
 
             var seen = new HashSet<Aircraft>();

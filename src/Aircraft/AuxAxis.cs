@@ -43,7 +43,7 @@ namespace NOrders
             // Read again now and then: a mod may set the loss after spawn.
             float now = Time.timeSinceLevelLoad;
             if (uses.TryGetValue(aircraft, out Use use) && checkedAt.TryGetValue(aircraft, out float at) && now - at < 10f) return use;
-            if (uses.Count > 300) { uses.Clear(); checkedAt.Clear(); }
+            Prune.Dead(uses, 300); Prune.Dead(checkedAt, 300);
             Use was = uses.TryGetValue(aircraft, out Use known) ? known : Use.Leave;
             use = Read(aircraft);
             if (use != Use.Leave && (!uses.ContainsKey(aircraft) || use != was))
