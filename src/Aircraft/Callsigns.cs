@@ -223,7 +223,7 @@ namespace NOrders
         {
             if (aircraft == null || string.IsNullOrEmpty(label)) return;
             string name = label + " [" + (aircraft.definition?.unitName ?? aircraft.name) + "]";
-            aircraft.NetworkunitName = name;
+            aircraft.unitName = name;
             if (UnitRegistry.TryGetPersistentUnit(aircraft.persistentID, out PersistentUnit persistent) && persistent != null)
                 persistent.unitName = name;
         }

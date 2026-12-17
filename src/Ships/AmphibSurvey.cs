@@ -239,7 +239,7 @@ namespace NOrders
         private static bool TryLanding(RoadPathfinding.RoadNetwork roads, Vector3 sea, out Beach beach)
         {
             beach = null;
-            if (!roads.TryGetNearestPoint(sea.ToGlobalPosition(), out GlobalPosition roadPoint, out _)) return false;
+            if (!roads.TryGetNearestPoint(sea.ToGlobalPosition(), out GlobalPosition roadPoint, out _, out _)) return false;
             Vector3 order = roadPoint.ToLocalPosition();
             Vector3 flat = new Vector3(order.x - sea.x, 0f, order.z - sea.z);
             if (flat.magnitude > ReachFromSea) return false;
@@ -261,9 +261,9 @@ namespace NOrders
             if (level?.seaLanes == null || level.roadNetwork == null) return false;
             if (!Physics.Linecast(order + Vector3.up * 5000f, order - Vector3.up * 5000f, out RaycastHit ground, PhysicsLayers.StaticsMask)
                 || ground.point.y <= Datum.LocalSeaY) return false;             // on water it just sails there
-            if (!level.seaLanes.TryGetNearestPoint(order.ToGlobalPosition(), out GlobalPosition lane, out _)) return false;
+            if (!level.seaLanes.TryGetNearestPoint(order.ToGlobalPosition(), out GlobalPosition lane, out _, out _)) return false;
             sea = lane.ToLocalPosition();
-            if (level.roadNetwork.TryGetNearestPoint(lane, out GlobalPosition road, out _)) destination = road.ToLocalPosition();
+            if (level.roadNetwork.TryGetNearestPoint(lane, out GlobalPosition road, out _, out _)) destination = road.ToLocalPosition();
             sea.y = destination.y = Datum.LocalSeaY + 1f;
             return Physics.Linecast(sea, destination, out shore, PhysicsLayers.StaticsMask);
         }

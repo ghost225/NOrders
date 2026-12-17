@@ -15,7 +15,7 @@ namespace NOrders
     }
 
     // One weapon station on an airframe, with everything it will accept.
-    // Loadout.weapons is index-parallel to WeaponManager.hardpointSets, so a
+    // Loadout.mounts is index-parallel to WeaponManager.hardpointSets, so a
     // station is addressed by its index and nothing has to be inferred.
     public sealed class LoadoutStation
     {
@@ -23,6 +23,11 @@ namespace NOrders
         public string Name;
         public List<WeaponMount> Options = new List<WeaponMount>();
         public WeaponMount Selected;
+        // What a cargo bay carries. Since the Unity 6 build a bay is one
+        // mount (Selected.Cargo) and its load is a list of units chosen with
+        // the loadout, within the bay's mass and floor limits; before, each
+        // load was a mount of its own. Ignored unless Selected is a cargo mount.
+        public List<UnitDefinition> Cargo = new List<UnitDefinition>();
         // Stations that, while loaded, leave this one unusable -- the
         // airframe's own precludingHardpointSets. The game's loadout screen
         // greys such a station out and empties it.
@@ -68,6 +73,7 @@ namespace NOrders
                     Name = station.Name,
                     Options = station.Options,
                     Selected = station.Selected,
+                    Cargo = new List<UnitDefinition>(station.Cargo),
                     PrecludedBy = station.PrecludedBy
                 });
             return copy;
@@ -122,8 +128,11 @@ namespace NOrders
             var loadout = new Loadout();
             int count = 0;
             foreach (LoadoutStation station in Stations) count = Mathf.Max(count, station.Index + 1);
-            for (int i = 0; i < count; i++) loadout.weapons.Add(null);
-            foreach (LoadoutStation station in Stations) loadout.weapons[station.Index] = station.Selected;
+            for (int i = 0; i < count; i++) loadout.mounts.Add(Loadout.Mount.Empty);
+            foreach (LoadoutStation station in Stations)
+                loadout.mounts[station.Index] = station.Selected != null && station.Selected.Cargo
+                    ? new Loadout.Mount(station.Selected, new CargoLoad(station.Cargo))
+                    : Loadout.Mount.FromWeaponMountSafe(station.Selected);
             return loadout;
         }
 
@@ -376,7 +385,7 @@ namespace NOrders
             // and the capture hook must find the request (see ExpectLaunch).
             FlightOrders.ExpectLaunch(deck, plan.Definition, loadout, callsign, wing);
             Airbase.TrySpawnResult result = deck.TrySpawnAircraft(null, plan.Definition,
-                plan.Livery, loadout, Mathf.Clamp01(plan.Fuel));
+                plan.Livery, loadout, null, Mathf.Clamp01(plan.Fuel));
             if (!result.Allowed)
             {
                 FlightOrders.CancelLaunch(loadout);

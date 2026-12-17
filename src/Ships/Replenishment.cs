@@ -43,12 +43,12 @@ namespace NOrders
 
             foreach (Rearmer rearmer in Object.FindObjectsOfType<Rearmer>())
             {
-                if (rearmer == null || rearmer.Unit == null || rearmer.Unit.disabled) continue;
-                if (rearmer.Unit.NetworkHQ != ship.NetworkHQ) continue;
+                if (rearmer == null || rearmer.attachedUnit == null || rearmer.attachedUnit.disabled) continue;
+                if (rearmer.attachedUnit.NetworkHQ != ship.NetworkHQ) continue;
                 float range = FastMath.Distance(ship.GlobalPosition(), rearmer.GetPosition());
                 if (range >= result.NearestRange) continue;
                 result.NearestRange = range;
-                result.NearestName = rearmer.Unit.definition?.unitName ?? rearmer.Unit.name;
+                result.NearestName = rearmer.attachedUnit.definition?.unitName ?? rearmer.attachedUnit.name;
                 result.InRange = range <= rearmer.Range;
             }
 

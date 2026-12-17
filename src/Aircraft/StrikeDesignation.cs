@@ -60,7 +60,7 @@ namespace NOrders
             if (chosen != null)
             {
                 __result = new CombatAI.TargetSearchResults(target, chosen,
-                    Mathf.Max(CombatAI.AnalyzeTarget(chosen, aircraft, track).opportunity, 0.01f), false);
+                    Mathf.Max(CombatAI.AnalyzeTarget(chosen, aircraft, track, out _).opportunity, 0.01f), false, false);
                 return;
             }
 
@@ -75,7 +75,7 @@ namespace NOrders
                 // A gun is used on a strike only when it was the weapon chosen
                 // (handled above, by name); never picked for itself.
                 if (station.WeaponInfo.gun) continue;
-                float score = CombatAI.AnalyzeTarget(station, aircraft, track).opportunity;
+                float score = CombatAI.AnalyzeTarget(station, aircraft, track, out _).opportunity;
                 // A store that cannot be dropped on the present track loses a
                 // tie, but is not excluded: the aircraft may well acquire the
                 // target once it gets there, and its own sensors count.
@@ -106,7 +106,7 @@ namespace NOrders
                 WeaponStation reach = capable && inFlight == 0 ? FlightOrders.BestStationFor(aircraft, target) : null;
                 if (reach != null)
                 {
-                    __result = new CombatAI.TargetSearchResults(target, reach, 0.01f, !anyAmmo);
+                    __result = new CombatAI.TargetSearchResults(target, reach, 0.01f, !anyAmmo, false);
                     return;
                 }
                 bool covered = capable && inFlight > 0;
@@ -119,7 +119,7 @@ namespace NOrders
                 return;
             }
 
-            __result = new CombatAI.TargetSearchResults(target, best, bestScore, !anyAmmo);
+            __result = new CombatAI.TargetSearchResults(target, best, bestScore, !anyAmmo, false);
         }
 
         // Rules of engagement for the combat pilot flying one of ours on

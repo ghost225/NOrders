@@ -233,7 +233,7 @@ namespace NOrders
         {
             if (ship == null || ship.definition == null) return;
             string original = ship.definition.unitName;
-            ship.NetworkunitName = original;
+            ship.unitName = original;
             if (UnitRegistry.TryGetPersistentUnit(ship.persistentID, out PersistentUnit persistent) && persistent != null)
                 persistent.unitName = original;
         }
@@ -242,7 +242,7 @@ namespace NOrders
         private static void Apply(Ship ship, Entry entry)
         {
             string label = Full(entry) + " [" + ship.definition.unitName + "]";
-            ship.NetworkunitName = label;
+            ship.unitName = label;
             if (UnitRegistry.TryGetPersistentUnit(ship.persistentID, out PersistentUnit persistent) && persistent != null)
                 persistent.unitName = label;
         }

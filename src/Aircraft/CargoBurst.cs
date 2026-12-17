@@ -109,7 +109,6 @@ namespace NOrders
         private const string Name = "Cargo in one pass";
         private static readonly FieldInfo StateAircraft = AccessTools.Field(typeof(PilotBaseState), "aircraft");
         private static readonly FieldInfo Airdrop = AccessTools.Field(typeof(AIHeloTransportState), "airdrop");
-        private static readonly FieldInfo Deployed = AccessTools.Field(typeof(AIHeloTransportState), "deployedCargo");
         private static readonly Dictionary<Flight, float> refusedAt = new Dictionary<Flight, float>();
 
         private static bool Prefix(AIHeloTransportState __instance)
@@ -143,7 +142,8 @@ namespace NOrders
             try
             {
                 Flight flight = Ours(__instance);
-                if (flight == null || Deployed == null || !(bool)Deployed.GetValue(__instance)) return;
+                // (The state's deployedCargo flag is no longer set by it.)
+                if (flight == null) return;
                 bool airdrop = Airdrop != null && (bool)Airdrop.GetValue(__instance);
                 if (FlightOrders.CargoAboard(flight.Aircraft) > 0) CargoBurst.Begin(flight, airdrop);
             }
@@ -158,26 +158,8 @@ namespace NOrders
         }
     }
 
-    // Held on the ground while the rest comes off: the state takes off seven
-    // seconds after its one item, whatever is still aboard.
-    [HarmonyPatch(typeof(AIHeloTransportState), "FixedUpdateState")]
-    internal static class CargoHoldOnGroundPatch
-    {
-        private const string Name = "Cargo in one pass";
-        private static readonly FieldInfo StateAircraft = AccessTools.Field(typeof(PilotBaseState), "aircraft");
-        private static readonly FieldInfo TouchedDown = AccessTools.Field(typeof(AIHeloTransportState), "touchedDownTime");
-
-        private static void Prefix(AIHeloTransportState __instance)
-        {
-            if (!Guard.Ok(Name) || TouchedDown == null) return;
-            try
-            {
-                if (!(StateAircraft?.GetValue(__instance) is Aircraft aircraft)) return;
-                Flight flight = FlightOrders.Of(aircraft);
-                if (flight == null || !CargoBurst.Active(flight) || FlightOrders.CargoAboard(aircraft) <= 0) return;
-                if ((float)TouchedDown.GetValue(__instance) > 5f) TouchedDown.SetValue(__instance, 5f);
-            }
-            catch (Exception ex) { Guard.Failed(Name, ex); }
-        }
-    }
+    // (A patch here once held the aircraft on the ground until it was empty:
+    // the state took off seven seconds after its one item. Since the Unity 6
+    // build the state stays down and unloads once a second until its cargo
+    // station is empty, so the hold is the game's own.)
 }

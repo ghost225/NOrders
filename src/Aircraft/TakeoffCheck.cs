@@ -228,6 +228,8 @@ namespace NOrders
                 if (station.Selected == null || station.Index < 0 || station.Index >= sets.Length) continue;
                 int points = sets[station.Index]?.hardpoints != null ? Mathf.Max(1, sets[station.Index].hardpoints.Count) : 1;
                 mass += MountMass(station.Selected) * points;
+                if (station.Selected != null && station.Selected.Cargo)
+                    foreach (UnitDefinition carried in station.Cargo) if (carried != null) mass += carried.mass;
             }
             return mass;
         }
@@ -249,11 +251,10 @@ namespace NOrders
             if (mount.prefab != null)
                 foreach (Weapon weapon in mount.prefab.GetComponentsInChildren<Weapon>(true))
                 {
-                    if (weapon is MountedCargo cargo)
-                    {
-                        Unit unit = cargo.cargo != null && cargo.cargo.unitPrefab != null ? cargo.cargo.unitPrefab.GetComponent<Unit>() : null;
-                        if (unit != null) { mass += unit.GetPrefabMass(); vehicle = true; }
-                    }
+                    // Unity 6 build: a cargo bay is one mount whose load (a list of
+                    // units) is chosen per loadout, so the mount alone weighs
+                    // only its container. The load's mass is counted by the caller.
+                    if (weapon is UnitCargo) vehicle = true;
                     else if (weapon.info != null) mass += weapon.info.massPerRound * Mathf.Max(1, weapon.GetFullAmmo());
                 }
             // A cargo mount carrying units some other way: their mass, counted once.
