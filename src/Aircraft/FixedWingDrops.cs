@@ -83,9 +83,16 @@ namespace NOrders
         internal static bool CanAirdrop(Aircraft aircraft)
         {
             Pilot crew = FlightOrders.FirstPilot(aircraft);
-            if (crew == null || crew.pilotType != Pilot.PilotType.Plane || State() == null) return false;
+            if (crew == null || crew.pilotType != Pilot.PilotType.Plane) return false;
+            if (State() == null) return NativeDrops.Ok && NativeDrops.StationOf(aircraft) != null;
             return StationOf(aircraft) != null;
         }
+
+        // Aeroplanes can be given airdrops at all: an addon's state, or the
+        // game's own (AIPilotTransportState, since the Unity 6 build).
+        internal static bool Supported => State() != null || NativeDrops.Ok;
+
+        internal static bool IsState(PilotBaseState s) => s != null && (s is AIPilotTransportState || (state != null && state.IsInstanceOfType(s)));
 
         private static WeaponStation StationOf(Aircraft aircraft)
         {
@@ -95,11 +102,12 @@ namespace NOrders
             catch { return null; }
         }
 
-        internal static bool Flying(Pilot pilot) => state != null && pilot?.currentState != null && state.IsInstanceOfType(pilot.currentState);
+        internal static bool Flying(Pilot pilot) => pilot?.currentState != null && IsState(pilot.currentState);
 
         internal static bool Start(Pilot pilot)
         {
-            if (State() == null || pilot == null) return false;
+            if (pilot == null) return false;
+            if (State() == null) return NativeDrops.Start(pilot);
             if (Flying(pilot)) return true;
             if (!Patch()) return false;
             PilotBaseState next;
@@ -238,6 +246,108 @@ namespace NOrders
                 if (!(AircraftOf?.GetValue(key) is Aircraft aircraft) || aircraft == null || aircraft.disabled) stale.Add(key);
             foreach (PilotBaseState key in stale) { applied.Remove(key); nextTrace.Remove(key); }
             tuned.RemoveWhere(a => a == null || a.disabled);
+        }
+    }
+
+    // The game's own fixed-wing transport state (Unity 6 build: the C-75
+    // Mercator and anything else with a cargo bay and wings). Left alone it
+    // drops only over a friendly airbase of its own choosing. For a flight of
+    // ours on a delivery the drop is where it was ordered: the same run the
+    // game flies -- low, slowing inside 5 km, release from 2 km out and
+    // straight on until the bay is empty -- to our point.
+    internal static class NativeDrops
+    {
+        private static readonly FieldInfo Position = AccessTools.Field(typeof(AIPilotTransportState), "transportPosition");
+        private static readonly FieldInfo InProgress = AccessTools.Field(typeof(AIPilotTransportState), "airdropInProgress");
+        private static readonly FieldInfo Vector = AccessTools.Field(typeof(AIPilotTransportState), "airdropVector");
+        private static readonly FieldInfo Station = AccessTools.Field(typeof(AIPilotTransportState), "cargoWeaponStation");
+        private static readonly FieldInfo TargetAlt = AccessTools.Field(typeof(AIPilotTransportState), "targetAlt");
+        private static readonly FieldInfo Destination = AccessTools.Field(typeof(PilotBaseState), "destination");
+        private static readonly FieldInfo Inputs = AccessTools.Field(typeof(PilotBaseState), "controlInputs");
+        private static readonly FieldInfo AircraftOf = AccessTools.Field(typeof(PilotBaseState), "aircraft");
+        private static readonly FieldInfo PilotOf = AccessTools.Field(typeof(PilotBaseState), "pilot");
+        private static readonly Dictionary<Aircraft, float> said = new Dictionary<Aircraft, float>();
+
+        internal static bool Ok => Position != null && InProgress != null && Vector != null && Station != null && TargetAlt != null &&
+            Destination != null && Inputs != null && AircraftOf != null && PilotOf != null;
+
+        internal static WeaponStation StationOf(Aircraft aircraft)
+        {
+            if (aircraft?.weaponStations == null) return null;
+            foreach (WeaponStation station in aircraft.weaponStations) if (station != null && station.Cargo && station.Ammo > 0) return station;
+            return null;
+        }
+
+        internal static bool Start(Pilot pilot)
+        {
+            if (!Ok || pilot?.aircraft == null || StationOf(pilot.aircraft) == null) return false;
+            if (pilot.currentState is AIPilotTransportState) return true;
+            if (pilot.AITransportState == null) pilot.AITransportState = new AIPilotTransportState(pilot.aircraft);
+            pilot.SwitchState(pilot.AITransportState);
+            return true;
+        }
+
+        // True when the drop was flown here and the game's choice is skipped.
+        internal static bool Fly(AIPilotTransportState state)
+        {
+            Aircraft aircraft = AircraftOf.GetValue(state) as Aircraft;
+            Flight flight = aircraft != null ? FlightOrders.Of(aircraft) : null;
+            if (flight == null || flight.Mode != FlightMode.Cargo) return false;
+            WeaponStation station = Station.GetValue(state) as WeaponStation;
+            Pilot pilot = PilotOf.GetValue(state) as Pilot;
+            ControlInputs inputs = Inputs.GetValue(state) as ControlInputs;
+            if (station == null || pilot == null || inputs == null) return false;
+
+            GlobalPosition here = aircraft.GlobalPosition();
+            GlobalPosition point = flight.CargoPoint;
+            Vector3 to = point - here; to.y = 0f;
+            float distance = to.magnitude;
+            AircraftParameters parameters = aircraft.GetAircraftParameters();
+            float want = distance > 5000f ? parameters.maxSpeed : parameters.takeoffSpeed * 1.5f;
+            float over = aircraft.speed - want;
+            inputs.throttle = Mathf.Clamp01(0.5f - over * 0.1f);
+            inputs.customAxis1 = 1f;
+            TargetAlt.SetValue(state, distance > 8000f ? Mathf.Max(flight.Altitude, 600f) : 250f);   // the transit at its ordered height, the run low
+
+            bool dropping = (bool)InProgress.GetValue(state);
+            if (distance < 2000f && !dropping)
+            {
+                dropping = true;
+                InProgress.SetValue(state, true);
+                Vector.SetValue(state, to.sqrMagnitude > 1f ? to.normalized : aircraft.transform.forward);
+                Tracing.Flight("[flight] " + flight.Name + " · airdrop run at the ordered point · " + aircraft.radarAlt.ToString("0") + " m, " + aircraft.speed.ToString("0") + " m/s · " + station.Ammo + " aboard");
+            }
+            GlobalPosition aim = point;
+            if (dropping)
+            {
+                aim = here + (Vector3)Vector.GetValue(state) * 5000f;
+                aircraft.weaponManager.currentWeaponStation = station;
+                pilot.Fire();
+            }
+            Position.SetValue(state, aim);
+            Destination.SetValue(state, aim);
+            state.stateDisplayName = dropping ? "Airdrop at ordered point" : "To the ordered drop";
+            if (!said.TryGetValue(aircraft, out float at) || Time.timeSinceLevelLoad - at > 30f || Time.timeSinceLevelLoad < at)
+            {
+                Prune.Dead(said, 100);
+                said[aircraft] = Time.timeSinceLevelLoad;
+                Tracing.Flight("[flight] " + flight.Name + " · drop run · " + (distance / 1000f).ToString("0.0") + " km to go · radar alt " + aircraft.radarAlt.ToString("0") +
+                    " m · " + aircraft.speed.ToString("0") + " m/s · " + station.Ammo + " aboard" + (dropping ? " · releasing" : ""));
+            }
+            return true;
+        }
+    }
+
+    [HarmonyPatch(typeof(AIPilotTransportState), "AirdropCargo")]
+    internal static class NativeAirdropPatch
+    {
+        private const string Name = "Native airdrops";
+
+        private static bool Prefix(AIPilotTransportState __instance, bool enterMode, bool checkMode)
+        {
+            if (enterMode || !checkMode || !NativeDrops.Ok || !Guard.Ok(Name)) return true;
+            try { return !NativeDrops.Fly(__instance); }
+            catch (Exception ex) { Guard.Failed(Name, ex); return true; }
         }
     }
 }

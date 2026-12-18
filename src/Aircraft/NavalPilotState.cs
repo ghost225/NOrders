@@ -840,6 +840,8 @@ namespace NOrders
             float along = Vector3.Dot(gap, forward);          // positive: behind the slot
             float distance = gap.magnitude;
 
+            if (CoverSlowCharge(anchorAircraft, forward, velocity)) return;
+
             if (!(aircraft.autopilot is AutopilotPlane))
             {
                 FlyRotaryFormation(slot, forward, velocity, anchorFlight);
@@ -865,6 +867,79 @@ namespace NOrders
             float offHeading = track.sqrMagnitude > 1f ? Vector3.Angle(track, forward) : 0f;
             float bank = distance > 2000f ? 70f : Mathf.Clamp(6f + sideways * 0.08f + offHeading * 1.5f, 6f, 70f);
             Steer(aim, velocity, bank);
+        }
+
+        // ---- an escort faster than what it escorts ----------------------------------
+        // A jet cannot hold a slot beside a helicopter: asked to, it throttled
+        // back to the floor and mushed, or shot ahead and came round in wide
+        // circles (an Ifrit went in at 506 m/s and another sat at 19 km and
+        // 117 m/s "in formation" on an Ibis). So it keeps its own speed and
+        // spends the difference in distance:
+        //   - the charge slower than the escort can comfortably fly, but
+        //     moving: S-turns across its track, a little ahead of it;
+        //   - much slower, hovering or on the ground, or the escort has run
+        //     well ahead: a circle above it, moving with it.
+        // Only the escort's lead does this; its wingmen fly on it as usual.
+        private float weaveSide = 1f;
+        private float coverSaid;
+        private bool coverCircling;
+
+        private bool CoverSlowCharge(Aircraft charge, Vector3 forward, Vector3 chargeVelocity)
+        {
+            if (charge == null || Wings.IsWingman(flight) || flight.Escorting == null || !(aircraft.autopilot is AutopilotPlane)) return false;
+            float takeoff = definitionTakeoffSpeed > 0f ? definitionTakeoffSpeed : 70f;
+            float cover = Mathf.Max(takeoff * 1.9f, 130f);            // the escort's own speed on cover: well clear of the stall
+            float theirs = new Vector3(chargeVelocity.x, 0f, chargeVelocity.z).magnitude;
+            if (theirs > cover * 0.85f) { coverCircling = false; return false; }   // near enough to its own speed: the slot beside it
+
+            // Height: above the charge, and never low. A weave at a helicopter's 60 m is how to fly into a hill.
+            float above = Mathf.Max((charge.radarAlt > 0f ? charge.radarAlt : 0f) + 900f, 1200f);
+            flight.Altitude = above;
+            controlInputs.throttle = Mathf.Clamp(0.6f + (cover - aircraft.speed) * 0.02f, 0.35f, 1f);
+
+            GlobalPosition at = charge.GlobalPosition();
+            Vector3 rel = aircraft.GlobalPosition() - at; rel.y = 0f;
+            float ahead = Vector3.Dot(rel, forward);
+            Vector3 across = Vector3.Cross(Vector3.up, forward);
+            float side = Vector3.Dot(rel, across);
+
+            // Not there yet: straight to it at full speed. Cover is flown once close
+            // (escorts were "weaving" 20-26 km behind their transports on Inverno).
+            if (rel.magnitude > 6000f && ahead < 0f)
+            {
+                controlInputs.throttle = 1f;
+                Steer(at + new Vector3(chargeVelocity.x, 0f, chargeVelocity.z) * 30f, default, 60f);
+                return true;
+            }
+
+            // Circle: the charge is nearly stopped, or we have run past it. Hysteresis so it does not flip each second.
+            bool slow = theirs < cover * 0.4f;
+            if (slow || ahead > 4000f) coverCircling = true;
+            else if (ahead < 500f && theirs > cover * 0.45f) coverCircling = false;
+            string how;
+            if (coverCircling)
+            {
+                // The centre moves with the charge, led by half a turn's worth of its travel.
+                FlyOrbit(at + new Vector3(chargeVelocity.x, 0f, chargeVelocity.z) * 20f, 2500f);
+                how = "circling above";
+            }
+            else
+            {
+                // S-turns: wide enough that the path is as much longer as we are faster.
+                float ratio = Mathf.Clamp(theirs / cover, 0.4f, 0.85f);
+                float width = Mathf.Lerp(3500f, 1200f, Mathf.InverseLerp(0.4f, 0.85f, ratio));
+                if (side * weaveSide > width * 0.7f) weaveSide = -weaveSide;
+                GlobalPosition aim = at + forward * (1500f + theirs * 12f) + across * (weaveSide * width);
+                Steer(aim, default, 55f);
+                how = "weaving";
+            }
+            if (Time.timeSinceLevelLoad - coverSaid > 60f || Time.timeSinceLevelLoad < coverSaid)
+            {
+                coverSaid = Time.timeSinceLevelLoad;
+                Tracing.Flight("[escort] " + flight.Name + " · " + how + " over " + (charge.unitName ?? "its charge") + " · theirs " + theirs.ToString("0") +
+                    " m/s, ours " + aircraft.speed.ToString("0") + " (cover " + cover.ToString("0") + ") · " + (ahead / 1000f).ToString("0.0") + " km ahead · alt " + aircraft.radarAlt.ToString("0") + " for " + above.ToString("0"));
+            }
+            return true;
         }
 
         private bool Crowded(out Vector3 away)

@@ -42,9 +42,20 @@ namespace NOrders
             flight = FlightOrders.Of(aircraft);
             if (flight == null || !flight.RearmAtHome || flight.Mode != FlightMode.ReturnToBase) return false;
             FactionHQ hq = aircraft.NetworkHQ;
-            if (hq == null || !hq.TryGetNearestAirbase(aircraft.transform.position, 3000f, out field) || field == null || field.disabled) return false;
-            if (field.AttachedAirbase) return false;                // decks always park
-            return FastMath.InRange(aircraft.GlobalPosition(), Airfields.PositionOf(field), Mathf.Max(field.GetRadius() + 500f, 1500f));
+            if (hq == null) return false;
+            // At a field of ours: inside its radius, or beside one of its hangars. Not "within
+            // 3 km of its centre": a base spread over a mountain parks further out than that.
+            foreach (Airbase candidate in hq.GetAirbases())
+            {
+                if (candidate == null || candidate.disabled || candidate.AttachedAirbase) continue;   // decks always park
+                bool at = FastMath.InRange(aircraft.GlobalPosition(), Airfields.PositionOf(candidate), Mathf.Max(candidate.GetRadius() + 500f, 1500f));
+                if (!at && candidate.hangars != null)
+                    foreach (Hangar hangar in candidate.hangars)
+                        if (hangar != null && (hangar.transform.position - aircraft.transform.position).sqrMagnitude < 400f * 400f) { at = true; break; }
+                if (at) { field = candidate; return true; }
+            }
+            field = null;
+            return false;
         }
 
         internal static void Park(Aircraft aircraft, Flight flight, Pilot pilot, Airbase field)

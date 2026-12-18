@@ -720,6 +720,7 @@ namespace NOrders
 
         internal static void Tick()
         {
+            Guard.Run("Field survey", Airfields.Survey);
             AssessThreats();
             Guard.Run("Missile jamming", MissileJamming.Tick);
             Guard.Run("Laser defence", LaserDefence.Tick);

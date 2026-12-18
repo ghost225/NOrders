@@ -119,6 +119,59 @@ namespace NOrders
         // Every hangar the field holds, and every one nearby that it does not:
         // said once per field taken, so a count that looks short can be read
         // against what is actually there.
+        // Every land field once a mission, always logged: how many hangars and runways the
+        // game has registered to it, how far from its centre they lie against its radius,
+        // and how many hangars open their doors before the aircraft appears. Written for
+        // Inverno's mountain base; it is what to read when a field looks short of hangars.
+        private static float surveyClock;
+        internal static void Survey()
+        {
+            if (Clock.NewLevel(ref surveyClock)) surveyed = false;
+            if (surveyed || Time.timeSinceLevelLoad < 20f) return;   // buildings register with their field as they spawn
+            surveyed = true;
+            foreach (Airbase airbase in Object.FindObjectsByType<Airbase>(FindObjectsSortMode.None))
+            {
+                if (airbase == null || airbase.AttachedAirbase) continue;
+                Vector3 centre = PositionOf(airbase).ToLocalPosition();
+                float furthest = 0f, low = float.MaxValue, high = float.MinValue; int doors = 0, down = 0, count = 0;
+                var kinds = new Dictionary<string, int>();
+                if (airbase.hangars != null)
+                    foreach (Hangar hangar in airbase.hangars)
+                    {
+                        if (hangar == null) continue;
+                        count++;
+                        Vector3 offset = hangar.transform.position - centre; offset.y = 0f;
+                        furthest = Mathf.Max(furthest, offset.magnitude);
+                        float y = hangar.transform.position.y - Datum.LocalSeaY;
+                        low = Mathf.Min(low, y); high = Mathf.Max(high, y);
+                        if (DoorsFirst != null && DoorsFirst.GetValue(hangar) is bool wait && wait) doors++;
+                        if (hangar.Disabled) down++;
+                        string kind = KindOf(hangar);
+                        kinds.TryGetValue(kind, out int n); kinds[kind] = n + 1;
+                    }
+                float longest = 0f, runwayFar = 0f; int runways = 0;
+                if (airbase.runways != null)
+                    foreach (Airbase.Runway runway in airbase.runways)
+                    {
+                        if (runway?.Start == null || runway.End == null) continue;
+                        runways++;
+                        longest = Mathf.Max(longest, (runway.End.position - runway.Start.position).magnitude);
+                        Vector3 a = runway.Start.position - centre, b = runway.End.position - centre; a.y = 0f; b.y = 0f;
+                        runwayFar = Mathf.Max(runwayFar, Mathf.Max(a.magnitude, b.magnitude));
+                    }
+                var mix = new System.Text.StringBuilder();
+                foreach (KeyValuePair<string, int> kind in kinds) mix.Append(mix.Length > 0 ? ", " : "").Append(kind.Value).Append(' ').Append(kind.Key);
+                Host.LogInfo("[field] survey · " + NameOf(airbase) + " (" + (airbase.CurrentHQ?.faction?.factionName ?? "no side") + ") · radius " + airbase.GetRadius().ToString("0") +
+                    " m · " + count + " hangar(s)" + (count > 0 ? " [" + mix + "] furthest " + furthest.ToString("0") + " m from the centre, heights " + low.ToString("0") + "-" + high.ToString("0") + " m" : "") +
+                    (doors > 0 ? " · " + doors + " open their doors first" : "") + (down > 0 ? " · " + down + " disabled" : "") +
+                    " · " + runways + " runway(s)" + (runways > 0 ? ", longest " + longest.ToString("0") + " m, furthest end " + runwayFar.ToString("0") + " m out" : "") +
+                    (airbase.verticalLandingPoints != null ? " · " + airbase.verticalLandingPoints.Length + " pad(s)" : "") +
+                    (furthest > airbase.GetRadius() || runwayFar > airbase.GetRadius() ? " · REACHES PAST ITS RADIUS" : ""));
+            }
+        }
+        private static bool surveyed;
+        private static readonly System.Reflection.FieldInfo DoorsFirst = HarmonyLib.AccessTools.Field(typeof(Hangar), "waitForOpenBeforeSpawn");
+
         internal static void Report(Airbase airbase)
         {
             if (airbase == null || !Tuning.DeckTrace) return;

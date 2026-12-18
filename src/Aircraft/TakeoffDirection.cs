@@ -29,12 +29,16 @@ namespace NOrders
         {
             Aircraft aircraft = pilot?.aircraft;
             if (aircraft == null || pilot.playerControlled || FlightOrders.Of(aircraft) == null || aircraft.NetworkHQ == null) return;
-            Airbase airbase = aircraft.NetworkHQ.GetNearestAirbase(aircraft.transform.position);
-            if (airbase == null || airbase.runways == null) return;
             Vector3 nose = aircraft.transform.forward;
             nose.y = 0f;
             if (nose.sqrMagnitude < 0.01f) return;
             nose.Normalize();
+            // Every runway of every field of ours, not the nearest field's by its centre:
+            // a spread-out base (Inverno's mountain base) can have a runway nearer another
+            // field's centre than its own.
+            foreach (Airbase airbase in aircraft.NetworkHQ.GetAirbases())
+            {
+            if (airbase == null || airbase.disabled || airbase.runways == null) continue;
             foreach (Airbase.Runway runway in airbase.runways)
             {
                 if (runway == null || !runway.Takeoff || runway.Start == null || runway.End == null) continue;
@@ -57,6 +61,7 @@ namespace NOrders
                 if (ahead < length * 0.6f) return;                                  // not at a threshold
                 runway.SetUsageDirection(reverse);
                 return;
+            }
             }
         }
     }
